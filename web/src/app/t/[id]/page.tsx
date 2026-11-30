@@ -41,7 +41,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/t
       ) : (
         <header className="top"><Link href="/entradas" className="pill">{t.myTicketsBack}</Link></header>
       )}
-      {o.status !== "paid" && <p className="section error">{t.notPaid(o.status)}</p>}
+      {o.status === "pending" ? <p className="section notice">{t.pendingPay}</p> : o.status !== "paid" && <p className="section error">{t.notPaid(o.status)}</p>}
       {o.tickets.map((tk, i) => (
         <div className="ticket" key={tk.code}>
           <div className="tb">

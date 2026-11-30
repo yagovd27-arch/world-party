@@ -7,7 +7,8 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 /**
  * Respaldo de Stripe: emite las entradas aunque el comprador cierre el navegador.
  * En Stripe → Developers → Webhooks: https://www.lanit.club/api/stripe/webhook (con www: lanit.club redirige y Stripe no sigue redirecciones) con los eventos
- * checkout.session.completed, checkout.session.async_payment_succeeded y checkout.session.expired.
+ * checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed y checkout.session.expired.
+ * Vale la misma URL para la cuenta de España y la de México (cada una con su secreto).
  */
 export async function POST(req: Request) {
   const raw = await req.text();
@@ -22,7 +23,7 @@ export async function POST(req: Request) {
 
   if (ev.type === "checkout.session.completed" || ev.type === "checkout.session.async_payment_succeeded") {
     await settleStripeOrder(orderId, lang, s);
-  } else if (ev.type === "checkout.session.expired") {
+  } else if (ev.type === "checkout.session.expired" || ev.type === "checkout.session.async_payment_failed") {
     await supabaseAdmin().from("orders").update({ status: "failed" }).eq("id", orderId).eq("status", "pending");
   }
   return NextResponse.json({ ok: true });

@@ -25,10 +25,10 @@ function loadRazorpay(): Promise<boolean> {
 
 type Method = "razorpay" | "card" | "upi";
 
-export default function CheckoutForm({ eventId, items, subtotal, prOff, feeRate, symbol, defaultEmail, defaultPromo = "", defaultPromoOk = false, note, methods = [] }: {
+export default function CheckoutForm({ eventId, items, subtotal, prOff, feeRate, symbol, oxxo = false, defaultEmail, defaultPromo = "", defaultPromoOk = false, note, methods = [] }: {
   eventId: string; items: { id: string; qty: number }[];
   /** Precio de las entradas, el descuento total si hay código de PR válido, % de cargo y símbolo de moneda. */
-  subtotal: number; prOff: number; feeRate: number; symbol: string;
+  subtotal: number; prOff: number; feeRate: number; symbol: string; oxxo?: boolean;
   defaultEmail: string; defaultPromo?: string; defaultPromoOk?: boolean; note?: string; methods?: Method[];
 }) {
   const router = useRouter();
@@ -149,7 +149,7 @@ export default function CheckoutForm({ eventId, items, subtotal, prOff, feeRate,
         <>
           <button className="cta block gold paybtn" data-m="card" disabled={busy}>
             {busy ? t.processing : t.payCard(totalLabel)}
-            {!busy && <small>{t.cardSub}</small>}
+            {!busy && <small>{oxxo ? t.cardSubOxxo : t.cardSub}</small>}
           </button>
           {methods.includes("upi") && (
             <>

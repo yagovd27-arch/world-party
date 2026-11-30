@@ -1,6 +1,6 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { stripeOn, stripeTest } from "./stripe";
+import { stripeOnFor, stripeTestFor } from "./stripe";
 
 const KEY_ID = process.env.RAZORPAY_KEY_ID;
 const KEY_SECRET = process.env.RAZORPAY_KEY_SECRET;
@@ -59,7 +59,7 @@ export function upiUri(amount: number, note: string) {
 /** Código corto del pedido para el concepto del pago y para buscarlo en el panel. */
 /** ¿Se puede vender online en esta moneda ahora mismo? Razorpay y UPI solo cobran en rupias; Stripe en cualquiera. */
 export function canSell(currency: string, admin = false) {
-  if (demoPayments || (stripeOn && (!stripeTest || admin))) return true;
+  if (demoPayments || (stripeOnFor(currency) && (!stripeTestFor(currency) || admin))) return true;
   return currency === "INR" && (razorpayOn || Boolean(UPI_VPA));
 }
 
@@ -68,7 +68,7 @@ export type PayMethod = "razorpay" | "card" | "upi";
 export function payMethods(currency: string, admin = false): PayMethod[] {
   if (razorpayOn && currency === "INR") return ["razorpay"];
   const m: PayMethod[] = [];
-  if (stripeOn && (!stripeTest || admin)) m.push("card");
+  if (stripeOnFor(currency) && (!stripeTestFor(currency) || admin)) m.push("card");
   if (upiOn && currency === "INR") m.push("upi");
   return m;
 }
