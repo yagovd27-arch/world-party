@@ -10,6 +10,7 @@ import { isSupabaseOn, supabaseServer } from "@/lib/supabase/server";
 import { createClub, switchClub } from "./actions";
 import ClubTop from "./_ui/ClubTop";
 import { cityName } from "@/lib/i18n";
+import { currentCity } from "@/lib/city";
 import { getT } from "@/lib/lang";
 
 export async function generateMetadata() {
@@ -54,6 +55,7 @@ export default async function ClubHome({ searchParams }: PageProps<"/club">) {
 
   if (!club) {
     const cities = await getCities();
+    const here = (await currentCity(cities)).city;
     return (
       <>
         <ClubTop admin={admin} />
@@ -61,19 +63,19 @@ export default async function ClubHome({ searchParams }: PageProps<"/club">) {
           <h1 style={{ fontSize: 26, fontWeight: 800 }}>{c.registerTitle}</h1>
           <p className="muted" style={{ fontSize: 14, margin: "6px 0 18px" }}>{c.registerSub}</p>
           <form action={createClub}>
-            <div className="field"><label htmlFor="name">{c.name}</label><input id="name" name="name" required maxLength={80} placeholder="Bergamo" /></div>
+            <div className="field"><label htmlFor="name">{c.name}</label><input id="name" name="name" required maxLength={80} placeholder={c.namePh} /></div>
             <div className="row2">
               <div className="field">
                 <label htmlFor="city">{c.city}</label>
-                <select id="city" name="city" required defaultValue={cities.find((x) => x.id === "delhi")?.id ?? cities[0]?.id}>
+                <select id="city" name="city" required defaultValue={here?.id ?? cities[0]?.id}>
                   {cities.map((x) => <option key={x.id} value={x.id}>{cityName(x, lang)}</option>)}
                 </select>
               </div>
-              <div className="field"><label htmlFor="area">{c.area}</label><input id="area" name="area" maxLength={80} placeholder="Hauz Khas" /></div>
+              <div className="field"><label htmlFor="area">{c.area}</label><input id="area" name="area" maxLength={80} /></div>
             </div>
             <div className="row2">
               <div className="field"><label htmlFor="instagram">Instagram</label><input id="instagram" name="instagram" maxLength={60} placeholder="@tuclub" /></div>
-              <div className="field"><label htmlFor="phone">WhatsApp</label><input id="phone" name="phone" type="tel" maxLength={30} placeholder="+91 …" /></div>
+              <div className="field"><label htmlFor="phone">WhatsApp</label><input id="phone" name="phone" type="tel" maxLength={30} placeholder={here?.currency === "MXN" ? "+52 …" : here?.currency === "INR" ? "+91 …" : ""} /></div>
             </div>
             <SubmitButton pendingText={c.registering}>{c.register}</SubmitButton>
             {err && <p className="error" role="alert">{err}</p>}

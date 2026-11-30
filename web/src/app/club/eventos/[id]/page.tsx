@@ -4,7 +4,7 @@ import { requireClubManager } from "@/lib/auth";
 import { getCity } from "@/lib/data";
 import { dayLabel, money, parts, tzFor } from "@/lib/format";
 import { supabaseServer } from "@/lib/supabase/server";
-import { confirmUpi, rejectUpi, setEventStatus } from "../../actions";
+import { confirmUpi, rejectUpi, resendTicket, setEventStatus } from "../../actions";
 import { orderRef } from "@/lib/payments";
 import ClubTop from "../../_ui/ClubTop";
 import { getT } from "@/lib/lang";
@@ -167,7 +167,13 @@ export default async function ClubEvent({ params, searchParams }: PageProps<"/cl
                 <tr key={o.id}>
                   <td>{o.buyer_name}</td>
                   <td>{o.order_items.map((i) => `${i.qty}× ${i.ticket_type.name}`).join(", ")}</td>
-                  <td className="fine">{o.buyer_email}{o.buyer_phone ? <><br />{o.buyer_phone}</> : null}</td>
+                  <td className="fine">
+                    {o.buyer_email}{o.buyer_phone ? <><br />{o.buyer_phone}</> : null}
+                    <form action={resendTicket} style={{ marginTop: 4 }}>
+                      <input type="hidden" name="id" value={o.id} /><input type="hidden" name="ev" value={e.id} />
+                      <button className="linkbtn">{c.resend}</button>
+                    </form>
+                  </td>
                   <td>{o.tickets.filter((t) => t.scanned_at).length}/{o.tickets.length}</td>
                 </tr>
               ))}

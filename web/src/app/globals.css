@@ -369,3 +369,4 @@ table.t th { font-size: 12px; color: var(--muted); font-weight: 600; }
 .guests input { background: var(--wine-700); border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 12px; color: var(--cream); font-size: 15px; }
 .guest { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .guest-t { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; font-size: 14px; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--cream-2); text-decoration: underline; font-size: 12px; cursor: pointer; }

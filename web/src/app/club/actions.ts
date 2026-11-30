@@ -7,6 +7,7 @@ import { CODE_RE, getPromoterByCode, normalizeCode, rankingForClub } from "@/lib
 import { tzFor, zonedToUtc } from "@/lib/format";
 import { supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
 import { getT } from "@/lib/lang";
+import { sendTicketEmail } from "@/lib/email";
 import { confirmOrder } from "@/lib/confirm";
 
 const str = (f: FormData, k: string, max = 200) => String(f.get(k) ?? "").trim().slice(0, max);
@@ -170,6 +171,18 @@ export async function setEventStatus(form: FormData) {
 async function isDoorOnly(userId: string, clubId: string) {
   const { data } = await supabaseAdmin().from("club_members").select("role").eq("club_id", clubId).eq("user_id", userId).maybeSingle();
   return data?.role === "door";
+}
+
+/** Vuelve a mandar el email con las entradas a un comprador. */
+export async function resendTicket(form: FormData) {
+  const { t, lang } = await getT();
+  const { club } = await requireClubManager();
+  const id = str(form, "id", 40), ev = str(form, "ev", 40);
+  if (!UUID.test(id) || !UUID.test(ev)) redirect("/club");
+  const { data: o } = await supabaseAdmin().from("orders").select("id, status, event:events(club_id)").eq("id", id).maybeSingle();
+  const ok = o && o.status === "paid" && (o.event as unknown as { club_id: string }).club_id === club.id
+    ? (await sendTicketEmail(id, lang)).ok : false;
+  redirect(`/club/eventos/${ev}?n=${encodeURIComponent(ok ? t.club.resent : t.club.resendFail)}`);
 }
 
 /* ---------- Equipo ---------- */
