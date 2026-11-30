@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { getUser, isAdmin, requireClub } from "@/lib/auth";
+import { getUser, isAdmin, requireClub, requireClubManager } from "@/lib/auth";
 import { CODE_RE, getPromoterByCode, normalizeCode, rankingForClub } from "@/lib/promoters";
 import { tzFor, zonedToUtc } from "@/lib/format";
 import { supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
@@ -67,6 +67,7 @@ export async function saveEvent(input: EventInput): Promise<{ ok: true; id: stri
   const sb = await supabaseServer();
   const { data: club } = await sb.from("clubs").select("id, city_id, verified").eq("id", input.clubId).maybeSingle();
   if (!club) return { ok: false, error: c.eClub };
+  if (await isDoorOnly(user.id, club.id)) return { ok: false, error: c.eClub };
 
   const title = input.title.trim().slice(0, 90);
   if (title.length < 2) return { ok: false, error: c.eTitle };
@@ -154,12 +155,70 @@ export async function setEventStatus(form: FormData) {
   const id = str(form, "id", 40);
   const status = str(form, "status", 20);
   if (!UUID.test(id) || !["draft", "published", "cancelled"].includes(status)) return;
+  const user = await getUser();
   const sb = await supabaseServer();
+  const { data: ev } = await sb.from("events").select("club_id").eq("id", id).maybeSingle();
+  if (!user || !ev || (await isDoorOnly(user.id, ev.club_id))) redirect("/club/scan");
   const { error } = await sb.from("events").update({ status }).eq("id", id);
   const c = (await getT()).t.club;
   revalidatePath("/club");
   revalidatePath("/");
   redirect(`/club/eventos/${id}${error ? "?e=" + encodeURIComponent(/club_not_verified/.test(error.message) ? c.eNotVerified : c.eStatus) : ""}`);
+}
+
+/** ¿Este usuario solo es personal de puerta en este club? (no puede tocar eventos ni comisiones) */
+async function isDoorOnly(userId: string, clubId: string) {
+  const { data } = await supabaseAdmin().from("club_members").select("role").eq("club_id", clubId).eq("user_id", userId).maybeSingle();
+  return data?.role === "door";
+}
+
+/* ---------- Equipo ---------- */
+
+const teamBack = (q: string) => redirect(`/club/equipo?${q}`);
+
+/** Invita a alguien al club por email: manager (todo) o puerta (solo escanear). */
+export async function inviteMember(form: FormData) {
+  const k = (await getT()).t.club;
+  const { club } = await requireClubManager();
+  const email = str(form, "email", 120).toLowerCase();
+  const role = str(form, "role", 10) === "door" ? "door" : "manager";
+  if (!/^\S+@\S+\.\S+$/.test(email)) teamBack("e=" + encodeURIComponent(k.eEmailInvite));
+  const admin = supabaseAdmin();
+  // Si ya tiene cuenta, entra directo; si no, queda la invitación hasta que entre con ese email.
+  const { data: users } = await admin.auth.admin.listUsers({ perPage: 1000 });
+  const u = users?.users.find((x) => x.email?.toLowerCase() === email);
+  if (u) {
+    await admin.from("club_members").upsert({ club_id: club.id, user_id: u.id, role }, { onConflict: "club_id,user_id" });
+  } else {
+    await admin.from("club_invites").upsert({ club_id: club.id, email, role }, { onConflict: "club_id,email" });
+  }
+  revalidatePath("/club/equipo");
+  teamBack("n=" + encodeURIComponent(k.nInvited(email)));
+}
+
+/** Quita a alguien del equipo o cancela su invitación (el dueño no se puede quitar). */
+export async function removeMember(form: FormData) {
+  const k = (await getT()).t.club;
+  const { club, user } = await requireClubManager();
+  const id = str(form, "id", 40), email = str(form, "email", 120).toLowerCase();
+  const admin = supabaseAdmin();
+  if (email) await admin.from("club_invites").delete().eq("club_id", club.id).eq("email", email);
+  if (UUID.test(id) && id !== user.id) await admin.from("club_members").delete().eq("club_id", club.id).eq("user_id", id).neq("role", "owner");
+  revalidatePath("/club/equipo");
+  teamBack("n=" + encodeURIComponent(k.nRemoved));
+}
+
+/* ---------- Pagos de la nit al club (solo admin) ---------- */
+
+/** Apunta una transferencia de la nit al organizador. */
+export async function recordPayout(form: FormData) {
+  if (!(await isAdmin())) redirect("/club");
+  const clubId = str(form, "club", 40), currency = str(form, "currency", 5).toUpperCase(), note = str(form, "note", 120);
+  const amount = Math.round(Number(str(form, "amount", 12).replace(",", ".")));
+  if (!UUID.test(clubId) || !(amount > 0) || !/^[A-Z]{3}$/.test(currency)) redirect("/club/admin?e=1");
+  await supabaseAdmin().from("club_payouts").insert({ club_id: clubId, amount, currency, note: note || null });
+  revalidatePath("/club/admin");
+  redirect("/club/admin?n=1");
 }
 
 /** Escanear un QR en la puerta. */

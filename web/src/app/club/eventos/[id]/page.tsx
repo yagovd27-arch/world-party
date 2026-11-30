@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireClub } from "@/lib/auth";
+import { requireClubManager } from "@/lib/auth";
 import { getCity } from "@/lib/data";
 import { dayLabel, money, parts, tzFor } from "@/lib/format";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -26,7 +26,7 @@ type Order = {
 export default async function ClubEvent({ params, searchParams }: PageProps<"/club/eventos/[id]">) {
   const { id } = await params;
   const sp = await searchParams;
-  const { admin, club } = await requireClub();
+  const { admin, club } = await requireClubManager();
   const { lang, t } = await getT();
   const c = t.club;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();

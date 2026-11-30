@@ -10,7 +10,7 @@ export default async function ScanPage() {
   const { t } = await getT();
   return (
     <>
-      <ClubTop active="scan" admin={admin} />
+      <ClubTop active="scan" admin={admin} door={club.role === "door"} />
       <section className="section" style={{ maxWidth: 520 }}>
         <span className="fine">{club.name}</span>
         <h1 style={{ fontSize: 24, fontWeight: 800, marginBottom: 14 }}>{t.club.door}</h1>

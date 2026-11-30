@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireClub } from "@/lib/auth";
+import { requireClubManager } from "@/lib/auth";
 import { getCity } from "@/lib/data";
 import { tzFor, utcToLocalInput } from "@/lib/format";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -18,7 +18,7 @@ type Row = {
 
 export default async function EditEvent({ params }: PageProps<"/club/eventos/[id]/editar">) {
   const { id } = await params;
-  const { user, club, admin } = await requireClub();
+  const { user, club, admin } = await requireClubManager();
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const sb = await supabaseServer();
   const { data } = await sb.from("events").select("*, ticket_types(*)").eq("id", id).maybeSingle();

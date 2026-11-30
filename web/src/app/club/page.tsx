@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import LoginForm from "@/components/LoginForm";
 import SubmitButton from "@/components/SubmitButton";
@@ -83,6 +84,7 @@ export default async function ClubHome({ searchParams }: PageProps<"/club">) {
     );
   }
 
+  if (club.role === "door") redirect("/club/scan");
   const sb = await supabaseServer();
   const { data } = await sb
     .from("events")
@@ -101,7 +103,16 @@ export default async function ClubHome({ searchParams }: PageProps<"/club">) {
   const upcoming = events.filter((e) => Date.parse(e.starts_at) >= cutoff).reverse();
   const past = events.filter((e) => Date.parse(e.starts_at) < cutoff);
   const sold = events.reduce((s, e) => s + e.ticket_types.reduce((a, t) => a + t.sold, 0), 0);
-  const revenue = events.reduce((s, e) => s + e.ticket_types.reduce((a, t) => a + t.sold * t.price, 0), 0);
+  // Lo vendido de verdad (con descuentos de PR) y lo que la nit ya le ha transferido.
+  const ids = events.map((e) => e.id).concat("00000000-0000-0000-0000-000000000000");
+  const [{ data: paidRows }, { data: payoutRows }] = await Promise.all([
+    sb.from("orders").select("subtotal, payment_provider").in("event_id", ids).eq("status", "paid").limit(10000),
+    sb.from("club_payouts").select("amount").eq("club_id", club.id),
+  ]);
+  const paid = (paidRows as { subtotal: number; payment_provider: string }[]) ?? [];
+  const revenue = paid.reduce((s, o) => s + o.subtotal, 0);
+  const viaUs = paid.filter((o) => o.payment_provider === "stripe").reduce((s, o) => s + o.subtotal, 0);
+  const received = ((payoutRows as { amount: number }[]) ?? []).reduce((s, p) => s + p.amount, 0);
 
   const row = (e: Ev) => {
     const tz = tzFor(e.city_id);
@@ -151,6 +162,17 @@ export default async function ClubHome({ searchParams }: PageProps<"/club">) {
           <div className="stat"><b>{money(revenue, sym)}</b><span>{c.salesForClub}</span></div>
         </div>
       </section>
+      {(viaUs > 0 || received > 0) && (
+        <section className="section" style={{ paddingTop: 0 }}>
+          <h2 className="psub">{c.payTitle}</h2>
+          <div className="stats">
+            <div className="stat"><b>{money(viaUs, sym)}</b><span>{c.paySales}</span></div>
+            <div className="stat"><b>{money(received, sym)}</b><span>{c.payReceived}</span></div>
+            <div className="stat"><b>{money(Math.max(0, viaUs - received), sym)}</b><span>{c.payPending}</span></div>
+          </div>
+          <p className="fine" style={{ marginTop: 8 }}>{c.payNote}</p>
+        </section>
+      )}
       <h2 className="ghead">{c.upcoming}</h2>
       <div className="list">
         {upcoming.length ? upcoming.map(row) : <div className="empty"><b>{c.noUpcoming}</b>{c.noUpcomingSub}</div>}

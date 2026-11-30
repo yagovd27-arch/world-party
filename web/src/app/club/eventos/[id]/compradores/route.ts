@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireClub } from "@/lib/auth";
+import { requireClubManager } from "@/lib/auth";
 import { parts, tzFor } from "@/lib/format";
 import { supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
 
@@ -10,7 +10,7 @@ import { supabaseAdmin, supabaseServer } from "@/lib/supabase/server";
  */
 export async function GET(_req: Request, { params }: RouteContext<"/club/eventos/[id]/compradores">) {
   const { id } = await params;
-  await requireClub();
+  await requireClubManager();
   if (!/^[0-9a-f-]{36}$/i.test(id)) return new NextResponse("Not found", { status: 404 });
   const sb = await supabaseServer();
   const { data: ev } = await sb.from("events").select("id, title, city_id").eq("id", id).maybeSingle();

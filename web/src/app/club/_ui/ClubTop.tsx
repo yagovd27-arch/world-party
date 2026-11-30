@@ -4,7 +4,7 @@ import LangSwitch from "@/components/LangSwitch";
 import { getT } from "@/lib/lang";
 
 /** Cabecera de la nit for clubs (web aparte de la de compradores). */
-export default async function ClubTop({ active, admin = false, loggedIn = true }: { active?: "panel" | "scan" | "prs" | "admin"; admin?: boolean; loggedIn?: boolean }) {
+export default async function ClubTop({ active, admin = false, loggedIn = true, door = false }: { active?: "panel" | "scan" | "prs" | "team" | "admin"; admin?: boolean; loggedIn?: boolean; door?: boolean }) {
   const { t } = await getT();
   const c = t.club;
   return (
@@ -22,9 +22,10 @@ export default async function ClubTop({ active, admin = false, loggedIn = true }
       </header>
       {loggedIn && (
         <nav className="tabs" aria-label={c.panel}>
-          <Link href="/club" className={active === "panel" ? "on" : ""}>{c.tabEvents}</Link>
-          <Link href="/club/prs" className={active === "prs" ? "on" : ""}>{t.pr.club.tab}</Link>
+          {!door && <Link href="/club" className={active === "panel" ? "on" : ""}>{c.tabEvents}</Link>}
+          {!door && <Link href="/club/prs" className={active === "prs" ? "on" : ""}>{t.pr.club.tab}</Link>}
           <Link href="/club/scan" className={active === "scan" ? "on" : ""}>{c.tabScan}</Link>
+          {!door && <Link href="/club/equipo" className={active === "team" ? "on" : ""}>{c.tabTeam}</Link>}
           {admin && <Link href="/club/admin" className={active === "admin" ? "on" : ""}>{c.tabAdmin}</Link>}
         </nav>
       )}

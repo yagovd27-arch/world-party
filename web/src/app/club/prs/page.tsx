@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireClub } from "@/lib/auth";
+import { requireClubManager } from "@/lib/auth";
 import { getCity } from "@/lib/data";
 import { dayLabel, money, tzFor } from "@/lib/format";
 import { getT } from "@/lib/lang";
@@ -12,7 +12,7 @@ export const metadata = { title: "PRs" };
 
 export default async function ClubPrs({ searchParams }: PageProps<"/club/prs">) {
   const sp = await searchParams;
-  const { club, admin } = await requireClub();
+  const { club, admin } = await requireClubManager();
   const { lang, t } = await getT();
   const k = t.pr.club;
   const ev = typeof sp.ev === "string" && /^[0-9a-f-]{36}$/i.test(sp.ev) ? sp.ev : "";

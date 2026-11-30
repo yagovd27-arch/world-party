@@ -2,7 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { isSupabaseOn, supabaseServer } from "./supabase/server";
+import { isSupabaseOn, supabaseAdmin, supabaseServer } from "./supabase/server";
 
 export type Club = {
   id: string; name: string; city_id: string; area: string | null; address: string | null;
@@ -26,10 +26,23 @@ export async function isAdmin() {
   return data === true;
 }
 
+/** Si alguien del club invitó a este email, lo convierte en miembro (una vez). */
+async function claimInvites(userId: string, email: string) {
+  const admin = supabaseAdmin();
+  const { data } = await admin.from("club_invites").select("club_id, role").eq("email", email.toLowerCase());
+  if (!data?.length) return;
+  await admin.from("club_members").upsert(
+    data.map((i) => ({ club_id: i.club_id, user_id: userId, role: i.role })),
+    { onConflict: "club_id,user_id", ignoreDuplicates: true },
+  );
+  await admin.from("club_invites").delete().eq("email", email.toLowerCase());
+}
+
 /** Clubs que gestiona el usuario (como dueño, manager o puerta). */
 export async function getMyClubs(): Promise<(Club & { role: string })[]> {
   const user = await getUser();
   if (!user) return [];
+  if (user.email) await claimInvites(user.id, user.email);
   const sb = await supabaseServer();
   const { data } = await sb
     .from("club_members")
@@ -60,4 +73,11 @@ export async function requireClub() {
   const { club } = await getCurrentClub((await cookies()).get("club")?.value);
   if (!club) redirect("/club");
   return { user, club, admin: await isAdmin() };
+}
+
+/** Como requireClub, pero el personal de puerta solo puede escanear. */
+export async function requireClubManager() {
+  const r = await requireClub();
+  if (r.club.role === "door") redirect("/club/scan");
+  return r;
 }

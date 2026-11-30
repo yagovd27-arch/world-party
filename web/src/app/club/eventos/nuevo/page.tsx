@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireClub } from "@/lib/auth";
+import { requireClubManager } from "@/lib/auth";
 import { getCity } from "@/lib/data";
 import ClubTop from "../../_ui/ClubTop";
 import EventForm from "../../_ui/EventForm";
@@ -9,7 +9,7 @@ import { getT } from "@/lib/lang";
 export const metadata = { title: { absolute: "la nit for clubs" } };
 
 export default async function NewEvent() {
-  const { user, club, admin } = await requireClub();
+  const { user, club, admin } = await requireClubManager();
   const city = await getCity(club.city_id);
   const { lang, t } = await getT();
   return (
