@@ -1,15 +1,14 @@
 import Link from "next/link";
 import EventCard from "@/components/EventCard";
-import { getUpcomingAll } from "@/lib/data";
 import { dayOffset, parts, tzFor, weekdayShort } from "@/lib/format";
 import { cityName, dict, type Lang } from "@/lib/i18n";
 import type { City, EventItem } from "@/lib/types";
 
 /**
  * Cartelera de una ciudad: calendario de 14 días, eventos por día y, si la ciudad
- * está vacía, lo próximo en otras ciudades (así la página nunca queda en blanco).
+ * está vacía, un aviso. Debajo, qué es la nit y la lista de ciudades.
  */
-export default async function CityListing({ city, cities, events, sel, base, lang }: {
+export default function CityListing({ city, cities, events, sel, base, lang }: {
   city: City; cities: City[]; events: EventItem[]; sel: number | null; base: string; lang: Lang;
 }) {
   const t = dict(lang);
@@ -35,8 +34,6 @@ export default async function CityListing({ city, cities, events, sel, base, lan
   const m0 = t.moLong[parts(days[0].d, tz).month];
   const m1 = t.moLong[parts(days[13].d, tz).month];
   const cname = cityName(city, lang);
-  const other = events.length ? [] : (await getUpcomingAll(8)).filter((e) => e.city_id !== city.id);
-  const cityOf = (id: string) => cities.find((c) => c.id === id) ?? city;
   const q = (d: number) => `${base}${base.includes("?") ? "&" : "?"}d=${d}`;
 
   return (
@@ -64,12 +61,6 @@ export default async function CityListing({ city, cities, events, sel, base, lan
           <b>{sel === null ? t.noEvents : t.nothingDay}</b>
           {sel === null ? t.noEventsSub(cname) : <Link href={base} style={{ textDecoration: "underline" }}>{t.seeAllDays}</Link>}
         </div>
-      )}
-      {other.length > 0 && (
-        <section className="daygroup">
-          <h2 className="dayhead plain"><b>{t.elsewhere}</b></h2>
-          <div className="posters">{other.map((e) => <EventCard key={e.id} e={e} city={cityOf(e.city_id)} lang={lang} withDay />)}</div>
-        </section>
       )}
       <footer className="about">
         <p>{t.about}</p>

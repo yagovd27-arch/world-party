@@ -2,12 +2,12 @@ import Image from "next/image";
 import Link from "next/link";
 import BottomNav from "@/components/BottomNav";
 import { currentCity } from "@/lib/city";
-import { getCities, getEventCounts } from "@/lib/data";
+import { getCities } from "@/lib/data";
 import { cityName, countryName } from "@/lib/i18n";
 import { getT } from "@/lib/lang";
 
 export default async function Cities() {
-  const [cities, counts] = await Promise.all([getCities(), getEventCounts()]);
+  const cities = await getCities();
   const current = (await currentCity(cities)).city?.id;
   const { lang, t } = await getT();
   return (
@@ -26,7 +26,7 @@ export default async function Cities() {
               {c.image_url && <Image src={c.image_url} alt={cityName(c, lang)} fill sizes="(max-width: 560px) 50vw, 270px" />}
               <span className="shade" />
               {c.id === current && <span className="badge cream tag">{t.yourCity}</span>}
-              <span className="lbl"><b>{cityName(c, lang)}</b><span>{t.cityEvents(countryName(c.country, lang), counts[c.id] ?? 0)}</span></span>
+              <span className="lbl"><b>{cityName(c, lang)}</b><span>{countryName(c.country, lang)}</span></span>
             </Link>
           ))}
         </div>
