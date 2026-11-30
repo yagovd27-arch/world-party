@@ -221,6 +221,34 @@ export async function recordPayout(form: FormData) {
   redirect("/club/admin?n=1");
 }
 
+/**
+ * Lista de invitados para la puerta: busca por nombre, email o teléfono entre los
+ * que compraron para los eventos del club de hoy (de 12 h antes a 24 h después).
+ * Sirve si alguien no puede enseñar el QR (sin batería, sin datos).
+ */
+export async function searchGuests(q: string) {
+  const { club } = await requireClub();
+  const term = q.trim().slice(0, 60);
+  if (term.length < 2) return [];
+  const db = supabaseAdmin();
+  const from = new Date(Date.now() - 12 * 3600e3).toISOString(), to = new Date(Date.now() + 24 * 3600e3).toISOString();
+  const { data: evs } = await db.from("events").select("id").eq("club_id", club.id).gte("starts_at", from).lte("starts_at", to);
+  const ids = ((evs as { id: string }[]) ?? []).map((e) => e.id);
+  if (!ids.length) return [];
+  const like = `%${term.replace(/[%_,()]/g, " ")}%`;
+  const { data } = await db.from("orders")
+    .select("buyer_name, buyer_email, buyer_phone, tickets(code, scanned_at, ticket_type:ticket_types(name))")
+    .in("event_id", ids).eq("status", "paid")
+    .or(`buyer_name.ilike.${like},buyer_email.ilike.${like},buyer_phone.ilike.${like}`)
+    .limit(15);
+  type R = { buyer_name: string; buyer_email: string; buyer_phone: string | null; tickets: { code: string; scanned_at: string | null; ticket_type: { name: string } }[] };
+  return ((data as unknown as R[]) ?? []).map((o) => ({
+    name: o.buyer_name,
+    email: o.buyer_email.replace(/^(.{2}).*(@.*)$/, "$1…$2"),
+    tickets: o.tickets.map((t) => ({ code: t.code, type: t.ticket_type.name, used: Boolean(t.scanned_at) })),
+  }));
+}
+
 /** Escanear un QR en la puerta. */
 export async function scanTicket(code: string) {
   const user = await getUser();
