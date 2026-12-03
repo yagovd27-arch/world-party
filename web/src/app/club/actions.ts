@@ -55,7 +55,7 @@ export async function createClub(form: FormData) {
 export type TierInput = { id?: string; name: string; description: string; price: number; capacity: number; salesEnd: string; prDiscount?: number };
 export type EventInput = {
   id?: string; clubId: string; title: string; description: string; lineup: string; type: string;
-  startsLocal: string; imageUrl: string; minAge: number; dressCode: string; publish: "keep" | "draft" | "publish"; tiers: TierInput[];
+  startsLocal: string; imageUrl: string; minAge: number; dressCode: string; venue?: string; mapUrl?: string; publish: "keep" | "draft" | "publish"; tiers: TierInput[];
 };
 
 /** Crear o editar un evento con sus tipos de entrada. Las reglas de seguridad comprueban que el usuario es del club. */
@@ -110,6 +110,8 @@ export async function saveEvent(input: EventInput): Promise<{ ok: true; id: stri
     image_url: imageUrl || null,
     min_age: Math.min(99, Math.max(0, Math.round(Number(input.minAge) || 18))),
     dress_code: input.dressCode.trim().slice(0, 80) || null,
+    venue: (input.venue ?? "").trim().slice(0, 120) || null,
+    map_url: /^https:\/\/(www\.)?(google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps)/i.test((input.mapUrl ?? "").trim()) ? (input.mapUrl ?? "").trim().slice(0, 600) : null,
   };
 
   const canPublish = club.verified || (await isAdmin());
@@ -386,8 +388,12 @@ export async function setClubPromoterPct(form: FormData) {
   const pct = Number(str(form, "pct", 6).replace(",", "."));
   if (!UUID.test(id)) prBack("e=" + encodeURIComponent(k.eSave), ev);
   if (!Number.isFinite(pct) || pct < 0 || pct > 50) prBack("e=" + encodeURIComponent(k.ePct), ev);
+  // Descuento propio del código: vacío = el de cada tipo de entrada del evento.
+  const dRaw = str(form, "discount", 8).trim();
+  const discount = dRaw === "" ? null : Math.max(0, Math.round(Number(dRaw.replace(",", "."))));
+  if (discount !== null && !Number.isFinite(discount)) prBack("e=" + encodeURIComponent(k.eSave), ev);
   const { error } = await supabaseAdmin().from("club_promoters")
-    .upsert({ club_id: club.id, promoter_id: id, commission_pct: pct }, { onConflict: "club_id,promoter_id" });
+    .upsert({ club_id: club.id, promoter_id: id, commission_pct: pct, discount }, { onConflict: "club_id,promoter_id" });
   if (error) { console.error("[setClubPromoterPct]", error.message); prBack("e=" + encodeURIComponent(k.eSave), ev); }
   revalidatePath("/club/prs");
   prBack("n=" + encodeURIComponent(k.nSaved), ev);

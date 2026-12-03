@@ -5,7 +5,7 @@ import { getUser, isAdmin } from "@/lib/auth";
 import { getCity, getEvent } from "@/lib/data";
 import { dayLabel, money, parts, serviceFee, tzFor } from "@/lib/format";
 import { feeRateFor } from "@/lib/types";
-import { getPromoterByCode } from "@/lib/promoters";
+import { codeDiscountFor, getPromoterByCode } from "@/lib/promoters";
 import { getT } from "@/lib/lang";
 import { canSell, payMethods } from "@/lib/payments";
 import { legalReady } from "@/lib/legal";
@@ -29,13 +29,15 @@ export default async function Checkout({ searchParams }: PageProps<"/checkout">)
   });
   if (!lines.length) notFound();
   const subtotal = lines.reduce((s, l) => s + l.qty * l.t.price, 0);
-  const prOff = lines.reduce((s, l) => s + l.qty * Math.min(l.t.pr_discount ?? 0, l.t.price), 0);
+  const offLines = lines.map((l) => ({ qty: l.qty, price: l.t.price, prDiscount: l.t.pr_discount ?? 0 }));
   const tz = tzFor(e.city_id);
   const user = await getUser();
   const { lang, t } = await getT();
   const admin = await isAdmin();
   const pr = (await cookies()).get("pr")?.value ?? "";
-  const promoOk = /^[A-Z0-9]{3,16}$/.test(pr) && Boolean(await getPromoterByCode(pr));
+  const prP = /^[A-Z0-9]{3,16}$/.test(pr) ? await getPromoterByCode(pr) : null;
+  const promoOk = Boolean(prP);
+  const prOverride = prP ? await codeDiscountFor(prP.id, e.club_id) : null;
 
   return (
     <main className="shell">
@@ -54,7 +56,7 @@ export default async function Checkout({ searchParams }: PageProps<"/checkout">)
             <div className="sum" key={t.id}><span>{qty} × {t.name}</span><span>{money(qty * t.price, city.currency_symbol)}</span></div>
           ))}
         </div>
-        {!canSell(city.currency, admin) ? <p className="notice">{t.salesSoon}</p> : <CheckoutForm eventId={e.id} items={lines.map(({ t, qty }) => ({ id: t.id, qty }))} subtotal={subtotal} prOff={prOff} feeRate={feeRateFor(e.club)} symbol={city.currency_symbol} oxxo={city.currency === "MXN" && acctFor("MXN") === "mx"} defaultEmail={user?.email ?? ""} defaultPromo={promoOk ? pr : ""} defaultPromoOk={promoOk} methods={payMethods(city.currency, admin)} note={payMethods(city.currency, admin).includes("card") ? (emailOn ? t.cardNote : t.cardNoteWeb) : payMethods(city.currency, admin)[0] === "upi" ? t.upi.checkoutNote : undefined} />}
+        {!canSell(city.currency, admin) ? <p className="notice">{t.salesSoon}</p> : <CheckoutForm eventId={e.id} items={lines.map(({ t, qty }) => ({ id: t.id, qty }))} subtotal={subtotal} offLines={offLines} defaultOverride={prOverride} feeRate={feeRateFor(e.club)} symbol={city.currency_symbol} oxxo={city.currency === "MXN" && acctFor("MXN") === "mx"} defaultEmail={user?.email ?? ""} defaultPromo={promoOk ? pr : ""} defaultPromoOk={promoOk} methods={payMethods(city.currency, admin)} note={payMethods(city.currency, admin).includes("card") ? (emailOn ? t.cardNote : t.cardNoteWeb) : payMethods(city.currency, admin)[0] === "upi" ? t.upi.checkoutNote : undefined} />}
         {legalReady && (
           <p className="fine" style={{ marginTop: 10, textAlign: "center" }}>
             {t.acceptTerms} <Link href="/terms" style={{ textDecoration: "underline" }}>{t.termsLink}</Link>, <Link href="/refunds" style={{ textDecoration: "underline" }}>{t.refundsLink}</Link>

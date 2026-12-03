@@ -12,7 +12,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 
 type Row = {
   id: string; access_key: string; buyer_name: string; buyer_email: string; total: number; currency: string;
-  event: { title: string; starts_at: string; city_id: string; club: { name: string; area: string | null; address: string | null } };
+  event: { title: string; starts_at: string; city_id: string; venue: string | null; map_url: string | null; club: { name: string; area: string | null; address: string | null } };
   tickets: { code: string; ticket_type: { name: string } }[];
 };
 
@@ -22,7 +22,7 @@ export async function sendTicketEmail(orderId: string, lang: Lang = "en") {
   const t = dict(lang);
   const { data } = await supabaseAdmin()
     .from("orders")
-    .select("id, access_key, buyer_name, buyer_email, total, currency, event:events(title, starts_at, city_id, club:clubs(name, area, address)), tickets(code, ticket_type:ticket_types(name))")
+    .select("id, access_key, buyer_name, buyer_email, total, currency, event:events(title, starts_at, city_id, venue, map_url, club:clubs(name, area, address)), tickets(code, ticket_type:ticket_types(name))")
     .eq("id", orderId)
     .eq("status", "paid")
     .maybeSingle();
@@ -30,7 +30,7 @@ export async function sendTicketEmail(orderId: string, lang: Lang = "en") {
   const o = data as unknown as Row;
   const tz = tzFor(o.event.city_id);
   const when = `${shortDate(o.event.starts_at, tz, lang)}, ${t.hour(parts(o.event.starts_at, tz).time)}`;
-  const where = [o.event.club.name, o.event.club.address || o.event.club.area].filter(Boolean).join(", ");
+  const where = [o.event.club.name, o.event.venue || o.event.club.address || o.event.club.area].filter(Boolean).join(", ");
   const link = `${SITE}/t/${o.id}?k=${o.access_key}`;
 
   const pngs = await Promise.all(

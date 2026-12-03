@@ -34,6 +34,16 @@ export async function getPromoterByCode(code: string): Promise<Promoter | null> 
  * El código de PR del usuario. Si no tiene, pero un club le creó uno con su email,
  * se lo asigna (así el PR ve su panel sin tener que crear otro código).
  */
+/** Descuento por entrada que el club ha fijado para este PR (null = el de cada tipo de entrada). */
+export async function codeDiscountFor(promoterId: string, clubId: string): Promise<number | null> {
+  const { data } = await supabaseAdmin().from("club_promoters").select("discount").eq("promoter_id", promoterId).eq("club_id", clubId).maybeSingle();
+  return (data as { discount: number | null } | null)?.discount ?? null;
+}
+
+/** Descuento de una entrada con código: el propio del PR en este club si lo hay, si no el del tipo de entrada. */
+export const ticketOff = (tt: { price: number; pr_discount?: number }, override: number | null) =>
+  Math.max(0, Math.min(override ?? tt.pr_discount ?? 0, tt.price));
+
 export async function getMyPromoter(userId: string, email?: string | null): Promise<Promoter | null> {
   const sb = supabaseAdmin();
   const { data } = await sb.from("promoters").select("*").eq("user_id", userId).maybeSingle();
@@ -63,10 +73,10 @@ export async function rankingForClub(clubId: string, eventId?: string) {
       ? sb.from("orders").select("promoter_id, subtotal, currency, event_id, created_at, tickets(id)")
           .in("event_id", ids).eq("status", "paid").not("promoter_id", "is", null).limit(5000)
       : Promise.resolve({ data: [] as SaleRow[] }),
-    sb.from("club_promoters").select("promoter_id, commission_pct, paid, promoter:promoters(id, code, name, email)").eq("club_id", clubId),
+    sb.from("club_promoters").select("promoter_id, commission_pct, paid, discount, promoter:promoters(id, code, name, email)").eq("club_id", clubId),
   ]);
   const sales = (rows as unknown as SaleRow[]) ?? [];
-  type Link = { promoter_id: string; commission_pct: number; paid: number; promoter: { id: string; code: string; name: string; email: string } };
+  type Link = { promoter_id: string; commission_pct: number; paid: number; discount: number | null; promoter: { id: string; code: string; name: string; email: string } };
   const linked = (links as unknown as Link[]) ?? [];
 
   // PRs que vendieron con su código pero el club aún no ha añadido.
@@ -84,8 +94,8 @@ export async function rankingForClub(clubId: string, eventId?: string) {
   const lifetime = (allRows as { promoter_id: string; subtotal: number }[] | null) ?? sales;
 
   const people = [
-    ...linked.map((l) => ({ ...l.promoter, pct: Number(l.commission_pct), paid: l.paid, added: true })),
-    ...((extra as { id: string; code: string; name: string; email: string }[]) ?? []).map((p) => ({ ...p, pct: 0, paid: 0, added: false })),
+    ...linked.map((l) => ({ ...l.promoter, pct: Number(l.commission_pct), paid: l.paid, discount: l.discount, added: true })),
+    ...((extra as { id: string; code: string; name: string; email: string }[]) ?? []).map((p) => ({ ...p, pct: 0, paid: 0, discount: null as number | null, added: false })),
   ];
 
   const list = people.map((p) => {

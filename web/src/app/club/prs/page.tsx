@@ -86,6 +86,8 @@ export default async function ClubPrs({ searchParams }: PageProps<"/club/prs">) 
                       <input type="hidden" name="ev" value={ev} />
                       <input type="number" name="pct" min={0} max={50} step="0.5" defaultValue={r.pct} aria-label={k.pct} />
                       <span className="fine">%</span>
+                      <input type="number" name="discount" min={0} defaultValue={r.discount ?? ""} placeholder={k.discountPh} aria-label={k.discountLabel} title={k.discountLabel} style={{ width: 92 }} />
+                      <span className="fine">{k.discountShort(sym)}</span>
                       <SubmitButton className={`pill${r.added ? "" : " gold"}`}>{r.added ? k.save : k.add}</SubmitButton>
                     </form>
                     {r.added && !ev && (r.owed > 0 ? (
@@ -120,6 +122,7 @@ export default async function ClubPrs({ searchParams }: PageProps<"/club/prs">) 
           <form action={createClubPromoterCode} className="card" style={{ marginBottom: 14 }}>
             <h2 className="psub">{k.createTitle}</h2>
             <p className="fine" style={{ marginBottom: 12 }}>{k.createHelp}</p>
+            <p className="fine" style={{ marginBottom: 12 }}>{k.discountHelp}</p>
             <div className="field">
               <label htmlFor="c-name">{k.prName}</label>
               <input id="c-name" name="name" required minLength={2} maxLength={60} />

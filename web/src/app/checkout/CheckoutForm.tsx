@@ -25,10 +25,10 @@ function loadRazorpay(): Promise<boolean> {
 
 type Method = "razorpay" | "card" | "upi";
 
-export default function CheckoutForm({ eventId, items, subtotal, prOff, feeRate, symbol, oxxo = false, defaultEmail, defaultPromo = "", defaultPromoOk = false, note, methods = [] }: {
+export default function CheckoutForm({ eventId, items, subtotal, offLines, defaultOverride = null, feeRate, symbol, oxxo = false, defaultEmail, defaultPromo = "", defaultPromoOk = false, note, methods = [] }: {
   eventId: string; items: { id: string; qty: number }[];
   /** Precio de las entradas, el descuento total si hay código de PR válido, % de cargo y símbolo de moneda. */
-  subtotal: number; prOff: number; feeRate: number; symbol: string; oxxo?: boolean;
+  subtotal: number; offLines: { qty: number; price: number; prDiscount: number }[]; defaultOverride?: number | null; feeRate: number; symbol: string; oxxo?: boolean;
   defaultEmail: string; defaultPromo?: string; defaultPromoOk?: boolean; note?: string; methods?: Method[];
 }) {
   const router = useRouter();
@@ -39,6 +39,7 @@ export default function CheckoutForm({ eventId, items, subtotal, prOff, feeRate,
   const [promo, setPromo] = useState(defaultPromo);
   const [promoOk, setPromoOk] = useState(defaultPromoOk);
   const [promoBad, setPromoBad] = useState(false);
+  const [override, setOverride] = useState<number | null>(defaultOverride);
 
   // Comprueba el código de PR mientras se escribe para aplicar el descuento al momento.
   useEffect(() => {
@@ -46,14 +47,15 @@ export default function CheckoutForm({ eventId, items, subtotal, prOff, feeRate,
     let live = true;
     const id = setTimeout(async () => {
       try {
-        const r = await fetch(`/api/pr/${encodeURIComponent(promo)}`).then((x) => x.json());
-        if (live) { setPromoOk(Boolean(r.ok)); setPromoBad(!r.ok); }
+        const r = await fetch(`/api/pr/${encodeURIComponent(promo)}?e=${eventId}`).then((x) => x.json());
+        if (live) { setPromoOk(Boolean(r.ok)); setPromoBad(!r.ok); setOverride(r.discount ?? null); }
       } catch { /* sin red: se valida al pagar */ }
     }, 350);
     return () => { live = false; clearTimeout(id); };
   }, [promo]);
 
-  const off = promoOk ? prOff : 0;
+  // Descuento: el propio del código en este club si lo tiene; si no, el de cada tipo de entrada.
+  const off = promoOk ? offLines.reduce((s, l) => s + l.qty * Math.max(0, Math.min(override ?? l.prDiscount, l.price)), 0) : 0;
   const fee = serviceFee(subtotal - off, feeRate);
   const totalLabel = money(subtotal - off + fee, symbol);
   const [err, setErr] = useState("");

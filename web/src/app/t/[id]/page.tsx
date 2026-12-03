@@ -8,7 +8,7 @@ import { getT } from "@/lib/lang";
 
 type Row = {
   id: string; status: string; buyer_name: string; payment_provider: string | null;
-  event: { title: string; starts_at: string; city_id: string; club: { name: string; area: string | null } };
+  event: { title: string; starts_at: string; city_id: string; venue: string | null; club: { name: string; area: string | null } };
   tickets: { code: string; scanned_at: string | null; ticket_type: { name: string } }[];
 };
 
@@ -20,7 +20,7 @@ export default async function TicketPage({ params, searchParams }: PageProps<"/t
 
   const { data } = await supabaseAdmin()
     .from("orders")
-    .select("id, status, buyer_name, payment_provider, event:events(title, starts_at, city_id, club:clubs(name, area)), tickets(code, scanned_at, ticket_type:ticket_types(name))")
+    .select("id, status, buyer_name, payment_provider, event:events(title, starts_at, city_id, venue, club:clubs(name, area)), tickets(code, scanned_at, ticket_type:ticket_types(name))")
     .eq("id", id)
     .eq("access_key", key)
     .maybeSingle();

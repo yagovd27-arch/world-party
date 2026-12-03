@@ -54,11 +54,11 @@ export default async function EventPage({ params }: PageProps<"/e/[id]">) {
       <div className="edet">
         <h1>{e.title}</h1>
         <p className="ekind">{t.adultsOnly(kind, e.min_age)}</p>
-        <a className="place" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([e.club.name, e.club.address || e.club.area, cname].filter(Boolean).join(", "))}`} target="_blank" rel="noopener noreferrer">
+        <a className="place" href={e.map_url || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([e.venue || e.club.name, e.venue ? "" : e.club.address || e.club.area, cname].filter(Boolean).join(", "))}`} target="_blank" rel="noopener noreferrer">
           <span className="place-ic"><Pin size={18} /></span>
           <span className="place-tx">
             <b>{e.club.name}</b>
-            <span>{[e.club.address || e.club.area, cname].filter(Boolean).join(", ")}</span>
+            <span>{[e.venue || e.club.address || e.club.area, cname].filter(Boolean).join(", ")}</span>
           </span>
           <span className="place-go">{t.seeMap}</span>
         </a>

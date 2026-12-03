@@ -49,6 +49,8 @@ export default function EventForm({ clubId, userId, currency, verified, initial 
     imageUrl: initial?.imageUrl ?? "",
     minAge: initial?.minAge ?? 18,
     dressCode: initial?.dressCode ?? "",
+    venue: initial?.venue ?? "",
+    mapUrl: initial?.mapUrl ?? "",
   });
   const [tiers, setTiers] = useState<TierInput[]>(initial?.tiers?.length ? initial.tiers : c.defaultTiers.map((d, i) => ({ ...d, price: 0, capacity: DEFAULT_CAPS[i] ?? 50, salesEnd: "" })));
   const [uploading, setUploading] = useState(false);
@@ -117,6 +119,8 @@ export default function EventForm({ clubId, userId, currency, verified, initial 
       <div className="field"><label htmlFor="desc">{c.description}</label><textarea id="desc" value={f.description} onChange={set("description")} maxLength={2000} placeholder={c.descPh} /></div>
       <div className="row2">
         <div className="field"><label htmlFor="age">{c.minAge}</label><input id="age" type="number" min={0} max={99} value={f.minAge} onChange={set("minAge")} /></div>
+        <div className="field"><label htmlFor="venue">{c.venue}</label><input id="venue" value={f.venue} onChange={set("venue")} maxLength={120} placeholder={c.venuePh} /></div>
+        <div className="field"><label htmlFor="map">{c.mapUrl}</label><input id="map" type="url" inputMode="url" value={f.mapUrl} onChange={set("mapUrl")} maxLength={600} placeholder="https://maps.app.goo.gl/…" /><span className="fine">{c.mapUrlHelp}</span></div>
         <div className="field"><label htmlFor="dress">Dress code</label><input id="dress" value={f.dressCode} onChange={set("dressCode")} maxLength={80} placeholder="Smart casual" /></div>
       </div>
 

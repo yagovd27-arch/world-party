@@ -35,6 +35,9 @@ export type EventItem = {
   image_url: string | null;
   min_age: number;
   dress_code: string | null;
+  /** Lugar si no es el local del club, y link de Google Maps. */
+  venue?: string | null;
+  map_url?: string | null;
   status: "draft" | "published" | "cancelled";
   club: { name: string; area: string | null; address?: string | null; instagram?: string | null; verified: boolean; fee_rate?: number | null };
   ticket_types: TicketType[];

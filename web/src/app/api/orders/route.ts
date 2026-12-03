@@ -8,7 +8,7 @@ import { feeRateFor, type EventItem } from "@/lib/types";
 import { getT } from "@/lib/lang";
 import { confirmOrder } from "@/lib/confirm";
 import { isAdmin } from "@/lib/auth";
-import { getPromoterByCode, normalizeCode } from "@/lib/promoters";
+import { codeDiscountFor, getPromoterByCode, normalizeCode, ticketOff } from "@/lib/promoters";
 
 type Body = {
   eventId?: string;
@@ -73,13 +73,15 @@ export async function POST(req: Request) {
   let promoter_id: string | null = null;
   const promo = normalizeCode(String(body.promoCode ?? ""));
   let promoOk = false;
+  let override: number | null = null;
   if (promo) {
     const p = await getPromoterByCode(promo);
     if (!p) return bad(t.pr.eCheckout);
     promoOk = true;
+    override = await codeDiscountFor(p.id, event.club_id);
     if (!p.email || p.email.toLowerCase() !== buyer.email.trim().toLowerCase()) promoter_id = p.id;
   }
-  const off = (tt: { price: number; pr_discount?: number }) => (promoOk ? Math.min(tt.pr_discount ?? 0, tt.price) : 0);
+  const off = (tt: { price: number; pr_discount?: number }) => (promoOk ? ticketOff(tt, override) : 0);
   const discount = lines.reduce((s, l) => s + l.qty * off(l.t), 0);
   const subtotal = lines.reduce((s, l) => s + l.qty * (l.t.price - off(l.t)), 0);
   const fee = serviceFee(subtotal, feeRateFor(event.club));
